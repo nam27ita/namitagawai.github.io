@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Office Supply Sales — Vega-Lite Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/vega@5"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --cream: #faf8f4; --paper: #f3ede3; --ink: #1c1a18; --ink-light: #5a5650;
+      --amber: #d4840a; --amber-light: #f5c842; --sage: #5a7d5a; --rose: #c25a4a;
+      --slate: #4a6070; --border: #e0d8cc;
+      --shadow: 0 2px 20px rgba(28,26,24,0.07); --shadow-lg: 0 8px 40px rgba(28,26,24,0.12);
+    }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'DM Sans', sans-serif; background: var(--cream); color: var(--ink); min-height: 100vh; }
+    header { background: var(--ink); color: var(--cream); padding: 3rem 4rem 2.5rem; position: relative; overflow: hidden; }
+    header::before { content: ''; position: absolute; top: -60px; right: -60px; width: 300px; height: 300px; border-radius: 50%; background: var(--amber); opacity: 0.12; pointer-events: none; }
+    header::after { content: ''; position: absolute; bottom: -80px; left: 20%; width: 200px; height: 200px; border-radius: 50%; background: var(--amber-light); opacity: 0.07; pointer-events: none; }
+    .header-eyebrow { font-size: 1.0rem; font-weight: 600; letter-spacing: 0.1em; color: var(--amber-light); margin-bottom: 0.6rem; }
+    header h1 { font-family: 'DM Serif Display', serif; font-size: clamp(2rem, 4vw, 3.4rem); line-height: 1.1; font-weight: 400; max-width: 700px; }
+    header h1 em { font-style: italic; color: var(--amber-light); }
+    .header-meta { margin-top: 1.2rem; font-size: 0.85rem; color: rgba(250,248,244,0.55); font-weight: 300; }
+    .header-pills { display: flex; gap: 0.5rem; margin-top: 1.6rem; flex-wrap: wrap; }
+    .pill { display: inline-flex; align-items: center; gap: 0.4rem; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 100px; padding: 0.3rem 0.85rem; font-size: 0.77rem; font-weight: 500; color: rgba(250,248,244,0.75); }
+    .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--amber-light); }
+    .stats-bar { background: var(--paper); border-bottom: 1px solid var(--border); padding: 1.4rem 4rem; display: flex; gap: 3rem; flex-wrap: wrap; }
+    .stat { display: flex; flex-direction: column; gap: 0.2rem; }
+    .stat-value { font-family: 'DM Serif Display', serif; font-size: 1.6rem; color: var(--ink); }
+    .stat-label { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-light); }
+    main { max-width: 1400px; margin: 0 auto; padding: 3rem 2rem 5rem; display: grid; gap: 2rem; }
+    .chart-card { background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; transition: box-shadow 0.25s ease, transform 0.25s ease; }
+    .chart-card:hover { box-shadow: var(--shadow-lg); transform: translateY(-2px); }
+    .card-header { padding: 1.4rem 1.8rem 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+    .card-title-group { flex: 1; }
+    .card-number { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--amber); margin-bottom: 0.25rem; }
+    .card-title { font-family: 'DM Serif Display', serif; font-size: 1.3rem; font-weight: 400; color: var(--ink); line-height: 1.2; }
+    .card-subtitle { font-size: 0.8rem; color: var(--ink-light); margin-top: 0.3rem; font-weight: 400; }
+    .card-badge { background: var(--paper); border: 1px solid var(--border); border-radius: 8px; padding: 0.3rem 0.7rem; font-size: 0.7rem; font-weight: 600; color: var(--ink-light); white-space: nowrap; }
+    .chart-body { padding: 1rem 1.2rem 1.4rem; }
+    .chart-body > div { width: 100%; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+    .multiview-section { background: var(--ink); border-radius: 20px; padding: 2rem; color: var(--cream); }
+    .multiview-section .card-number { color: var(--amber-light); }
+    .multiview-section .card-title { color: var(--cream); font-size: 1.5rem; }
+    .multiview-section .card-subtitle { color: rgba(250,248,244,0.55); }
+    .multiview-section .card-header { padding: 0 0 1.2rem; }
+    .multiview-divider { border-color: rgba(250,248,244,0.1); margin: 1.2rem 0; }
+    .interaction-hint { display: inline-flex; align-items: center; gap: 0.4rem; background: #f0f8f0; border: 1px solid #b8dbb8; border-radius: 8px; padding: 0.35rem 0.8rem; font-size: 0.72rem; font-weight: 500; color: var(--sage); margin-top: 0.6rem; }
+    .interaction-hint svg { flex-shrink: 0; }
+    #error-banner { display:none; background:#fee2e2; color:#991b1b; padding:1rem 4rem; font-size:0.85rem; border-bottom: 1px solid #fca5a5; }
+    footer { text-align: center; padding: 2rem; font-size: 0.78rem; color: var(--ink-light); border-top: 1px solid var(--border); }
+    @media (max-width: 900px) { header { padding: 2rem; } .stats-bar { padding: 1rem 2rem; gap: 1.5rem; } .row-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-eyebrow">Information Visualization Assignment III </div>
+  <div class="header-eyebrow">Namita Sharad Gawai (2025EET2485)</div>
+  <h1>Office Supply <em>Sales</em><br>Visualization Dashboard</h1>
+  <p class="header-meta">Data: 43 orders across Pencil, Binder, Pen, Desk, and Pen Set</p>
+  <div class="header-pills">
+    <span class="pill"><span class="pill-dot"></span>Donut Chart</span>
+    <span class="pill"><span class="pill-dot"></span>Streamgraph</span>
+    <span class="pill"><span class="pill-dot"></span>Trellis Histogram</span>
+    <span class="pill"><span class="pill-dot"></span>Interactive Scatter</span>
+    <span class="pill"><span class="pill-dot"></span>Region Heatmap</span>
+    <span class="pill"><span class="pill-dot"></span>Multiview</span>
+  </div>
+</header>
+
+<div id="error-banner"></div>
+
+<div class="stats-bar">
+  <div class="stat"><span class="stat-value" id="stat-revenue">—</span><span class="stat-label">Total Revenue</span></div>
+  <div class="stat"><span class="stat-value" id="stat-orders">—</span><span class="stat-label">Orders</span></div>
+  <div class="stat"><span class="stat-value" id="stat-reps">—</span><span class="stat-label">Sales Reps</span></div>
+  <div class="stat"><span class="stat-value" id="stat-products">—</span><span class="stat-label">Products</span></div>
+  <div class="stat"><span class="stat-value" id="stat-range">—</span><span class="stat-label">Date Range</span></div>
+</div>
+
+<main>
+  <div class="row-2">
+    <div class="chart-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <div class="card-number">Chart 01</div>
+          <div class="card-title">Sales by Representative</div>
+          <div class="card-subtitle">Total revenue contribution per sales rep</div>
+          <div class="interaction-hint">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+            Hover over segments for tooltip
+          </div>
+        </div>
+        <span class="card-badge">Donut · Tooltip</span>
+      </div>
+      <div class="chart-body"><div id="donut"></div></div>
+    </div>
+    <div class="chart-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <div class="card-number">Chart 02</div>
+          <div class="card-title">Revenue Over Time by Item</div>
+          <div class="card-subtitle">Monthly revenue streams per product</div>
+          <div class="interaction-hint">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+            Hover for details
+          </div>
+        </div>
+        <span class="card-badge">Streamgraph · Color by Item</span>
+      </div>
+      <div class="chart-body"><div id="stream"></div></div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="card-header">
+      <div class="card-title-group">
+        <div class="card-number">Chart 03</div>
+        <div class="card-title">Units Distribution per Product</div>
+        <div class="card-subtitle">Histogram of order quantities with mean overlay per item</div>
+        <div class="interaction-hint">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+          Hover bars for count details
+        </div>
+      </div>
+      <span class="card-badge">Trellis · Mean Overlay</span>
+    </div>
+    <div class="chart-body"><div id="trellis"></div></div>
+  </div>
+
+  <div class="row-2">
+    <div class="chart-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <div class="card-number">Chart 04 — Interactive</div>
+          <div class="card-title">Units vs. Revenue</div>
+          <div class="card-subtitle">Scatter with brush selection — highlight orders by region</div>
+          <div class="interaction-hint">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 9h6M9 15h4"/></svg>
+            Click &amp; drag to brush-select points
+          </div>
+        </div>
+        <span class="card-badge">Scatter · Brush</span>
+      </div>
+      <div class="chart-body"><div id="scatter"></div></div>
+    </div>
+    <div class="chart-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <div class="card-number">Chart 05 — Interactive</div>
+          <div class="card-title">Region × Item Revenue Heatmap</div>
+          <div class="card-subtitle">Average order value — grey cells indicate no orders</div>
+          <div class="interaction-hint">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 9h6M9 15h4"/></svg>
+            Click a cell to filter — double-click to reset
+          </div>
+        </div>
+        <span class="card-badge">Heatmap · Click Filter</span>
+      </div>
+      <div class="chart-body"><div id="heatmap"></div></div>
+    </div>
+  </div>
+
+  <div class="multiview-section">
+    <div class="card-header">
+      <div class="card-title-group">
+        <div class="card-number">Chart 06</div>
+        <div class="card-title">Multiview — All Five Visualizations Concatenated</div>
+        <div class="card-subtitle">A unified view of all charts in a single Vega-Lite specification</div>
+      </div>
+      <span class="card-badge" style="background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.15);color:rgba(250,248,244,0.7);">vconcat</span>
+    </div>
+    <hr class="multiview-divider">
+    <div id="multiview"></div>
+  </div>
+</main>
+
+<footer>Built with Vega-Lite 5 · Office Supply Sales Data 2021–2022 · Assignment III</footer>
+
+<script>
+const embedOpts = { actions: false, theme: 'vox', renderer: 'svg' };
+const COLOR_SCALE = {
+  domain: ["Pencil","Binder","Pen","Desk","Pen Set"],
+  range:  ["#d4840a","#4a6070","#c25a4a","#5a7d5a","#7b5ea7"]
+};
+const REP_COLORS = {
+  domain: ["Jones","Kivell","Jardine","Gill","Sorvino","Andrews","Thompson","Morgan","Howard","Parent","Smith"],
+  range:  ["#d4840a","#4a6070","#c25a4a","#5a7d5a","#7b5ea7","#c8a24a","#6d8fa0","#a05a3a","#3a6050","#8a4a7a","#8a7a5a"]
+};
+
+function updateStats(RAW) {
+  const total = RAW.reduce((s, r) => s + r.Total, 0);
+  const reps  = [...new Set(RAW.map(r => r.Rep))].length;
+  const items = [...new Set(RAW.map(r => r.Item))].length;
+  const dates = RAW.map(r => r.OrderDate).sort();
+  const y1 = dates[0].slice(0,4), y2 = dates[dates.length-1].slice(0,4);
+  document.getElementById("stat-revenue").textContent  = "$" + total.toLocaleString("en-US",{maximumFractionDigits:0});
+  document.getElementById("stat-orders").textContent   = RAW.length;
+  document.getElementById("stat-reps").textContent     = reps;
+  document.getElementById("stat-products").textContent = items;
+  document.getElementById("stat-range").textContent    = y1 === y2 ? y1 : y1 + "–" + y2;
+}
+
+function renderAll(RAW) {
+  updateStats(RAW);
+
+  // ── Chart 1: Donut ──────────────────────────────────────────────────────
+  const donutSpec = {
+    $schema:"https://vega.github.io/schema/vega-lite/v5.json",
+    data:{values:RAW}, width:"container", height:320,
+    mark:{type:"arc",innerRadius:80,outerRadius:130,padAngle:0.02,cornerRadius:4},
+    encoding:{
+      theta:{field:"Total",type:"quantitative",aggregate:"sum",stack:true},
+      color:{field:"Rep",type:"nominal",scale:REP_COLORS,
+        legend:{title:"Sales Rep",orient:"right",labelFont:"DM Sans",titleFont:"DM Sans",labelFontSize:11}},
+      tooltip:[
+        {field:"Rep",type:"nominal",title:"Representative"},
+        {field:"Total",type:"quantitative",aggregate:"sum",title:"Total Revenue ($)",format:",.2f"},
+        {field:"Total",type:"quantitative",aggregate:"count",title:"# Orders"}
+      ]
+    },
+    config:{view:{stroke:null}}
+  };
+  vegaEmbed("#donut", donutSpec, embedOpts);
+
+  // ── Chart 2: Streamgraph — FIX: aggregate monthly, stack:true ──────────
+  // Pre-aggregate to monthly totals per item so the stream is smooth
+  const monthlyMap = {};
+  RAW.forEach(r => {
+    const month = r.OrderDate.slice(0,7); // "YYYY-MM"
+    const key = month + "|" + r.Item;
+    if (!monthlyMap[key]) monthlyMap[key] = { Month: month + "-01", Item: r.Item, Total: 0 };
+    monthlyMap[key].Total += r.Total;
+  });
+  const MONTHLY = Object.values(monthlyMap);
+
+  const streamSpec = {
+    $schema:"https://vega.github.io/schema/vega-lite/v5.json",
+    data:{values:MONTHLY}, width:"container", height:320,
+    mark:{type:"area", interpolate:"monotone", opacity:0.85},
+    encoding:{
+      x:{field:"Month", type:"temporal",
+        axis:{title:"Date", labelFont:"DM Sans", titleFont:"DM Sans", grid:false, format:"%b %Y"}},
+      y:{field:"Total", type:"quantitative", stack:"center",
+        axis:{title:"Revenue ($)", labelFont:"DM Sans", titleFont:"DM Sans", grid:true, gridColor:"#f0ece4"}},
+      color:{field:"Item", type:"nominal", scale:COLOR_SCALE,
+        legend:{title:"Item", orient:"right", labelFont:"DM Sans", titleFont:"DM Sans", labelFontSize:11}},
+      order:{field:"Item", type:"nominal"},
+      tooltip:[
+        {field:"Item",  type:"nominal",  title:"Item"},
+        {field:"Month", type:"temporal", title:"Month", format:"%b %Y"},
+        {field:"Total", type:"quantitative", title:"Revenue ($)", format:",.2f"}
+      ]
+    },
+    config:{view:{stroke:null}}
+  };
+  vegaEmbed("#stream", streamSpec, embedOpts);
+
+  // ── Chart 3: Trellis Histogram — FIX: fewer bins, wider panels ─────────
+  const trellisSpec = {
+    $schema:"https://vega.github.io/schema/vega-lite/v5.json",
+    data:{values:RAW},
+    facet:{field:"Item", type:"nominal", columns:5,
+      header:{titleFont:"DM Sans", labelFont:"DM Serif Display", labelFontSize:13, labelFontStyle:"italic"}},
+    spec:{
+      width:160, height:200,
+      layer:[
+        {
+          mark:{type:"bar", color:"#4a6070", opacity:0.8, cornerRadiusTopLeft:3, cornerRadiusTopRight:3},
+          encoding:{
+            x:{field:"Units", type:"quantitative",
+              bin:{maxbins:5},  // fewer bins so sparse items (Desk) still show bars
+              axis:{title:"Units", labelFont:"DM Sans", titleFont:"DM Sans", labelFontSize:10}},
+            y:{aggregate:"count", type:"quantitative",
+              axis:{title:"Count", labelFont:"DM Sans", titleFont:"DM Sans", labelFontSize:10}},
+            tooltip:[
+              {field:"Units", type:"quantitative", bin:true, title:"Units (range)"},
+              {aggregate:"count", type:"quantitative", title:"Count"}
+            ]
+          }
+        },
+        {
+          mark:{type:"rule", color:"#c25a4a", strokeWidth:2.5, strokeDash:[5,3]},
+          encoding:{
+            x:{field:"Units", type:"quantitative", aggregate:"mean"},
+            tooltip:[{field:"Units", type:"quantitative", aggregate:"mean", title:"Mean Units", format:".1f"}]
+          }
+        },
+        {
+          mark:{type:"text", color:"#c25a4a", fontSize:9, dy:-6, fontStyle:"italic", font:"DM Sans"},
+          encoding:{
+            x:{field:"Units", type:"quantitative", aggregate:"mean"},
+            y:{value:10},
+            text:{field:"Units", type:"quantitative", aggregate:"mean", format:".0f"}
+          }
+        }
+      ]
+    },
+    config:{view:{stroke:"#f0ece4"}, facet:{spacing:12}}
+  };
+  vegaEmbed("#trellis", trellisSpec, embedOpts);
+
+  // ── Chart 4: Scatter ────────────────────────────────────────────────────
+  const scatterSpec = {
+    $schema:"https://vega.github.io/schema/vega-lite/v5.json",
+    data:{values:RAW}, width:"container", height:340,
+    params:[{name:"brush", select:{type:"interval", encodings:["x","y"]}}],
+    mark:{type:"point", filled:true, size:90, opacity:0.85},
+    encoding:{
+      x:{field:"Units", type:"quantitative",
+        axis:{title:"Units Ordered", labelFont:"DM Sans", titleFont:"DM Sans", grid:true, gridColor:"#f0ece4"}},
+      y:{field:"Total", type:"quantitative",
+        axis:{title:"Revenue ($)", labelFont:"DM Sans", titleFont:"DM Sans", grid:true, gridColor:"#f0ece4"}},
+      color:{
+        condition:{param:"brush", field:"Region", type:"nominal",
+          scale:{domain:["Central","East","West"], range:["#d4840a","#4a6070","#5a7d5a"]}},
+        value:"#e0d8cc"
+      },
+      shape:{field:"Item", type:"nominal", scale:{range:["circle","square","triangle","cross","diamond"]}},
+      size:{condition:{param:"brush", value:110}, value:50},
+      tooltip:[
+        {field:"Rep",       type:"nominal",      title:"Rep"},
+        {field:"Item",      type:"nominal",      title:"Item"},
+        {field:"Region",    type:"nominal",      title:"Region"},
+        {field:"Units",     type:"quantitative", title:"Units"},
+        {field:"Total",     type:"quantitative", title:"Revenue ($)", format:",.2f"},
+        {field:"OrderDate", type:"temporal",     title:"Date", format:"%b %d, %Y"}
+      ]
+    },
+    config:{view:{stroke:null}}
+  };
+  vegaEmbed("#scatter", scatterSpec, embedOpts);
+
+  // ── Chart 5: Heatmap — FIX: add all Region×Item combos with 0 fallback ─
+  const regions = ["Central","East","West"];
+  const items   = ["Binder","Desk","Pen","Pen Set","Pencil"];
+  // Build lookup of actual averages
+  const avgMap = {};
+  const countMap = {};
+  RAW.forEach(r => {
+    const k = r.Region + "|" + r.Item;
+    if (!avgMap[k]) { avgMap[k] = 0; countMap[k] = 0; }
+    avgMap[k]   += r.Total;
+    countMap[k] += 1;
+  });
+  // Create complete grid — null for missing combos so we can show "No data" label
+  const HEATDATA = [];
+  regions.forEach(reg => {
+    items.forEach(itm => {
+      const k = reg + "|" + itm;
+      const hasData = !!countMap[k];
+      HEATDATA.push({
+        Region:   reg,
+        Item:     itm,
+        AvgTotal: hasData ? avgMap[k] / countMap[k] : null,
+        Orders:   hasData ? countMap[k] : 0,
+        HasData:  hasData
+      });
+    });
+  });
+
+  const heatmapSpec = {
+    $schema:"https://vega.github.io/schema/vega-lite/v5.json",
+    data:{values:HEATDATA}, width:"container", height:340,
+    layer:[
+      // Background rect for all cells
+      {
+        mark:{type:"rect", cornerRadius:4},
+        encoding:{
+          x:{field:"Item",   type:"nominal", axis:{title:"Product", labelFont:"DM Sans", titleFont:"DM Sans", labelFontSize:12}},
+          y:{field:"Region", type:"nominal", axis:{title:"Region",  labelFont:"DM Sans", titleFont:"DM Sans", labelFontSize:12}},
+          color:{
+            condition:{test:"datum.HasData === true",
+              field:"AvgTotal", type:"quantitative",
+              scale:{scheme:"orangered", domain:[0,1000]},
+              legend:{title:"Avg Revenue ($)", labelFont:"DM Sans", titleFont:"DM Sans", orient:"right"}
+            },
+            value:"#d8d0c8"  // grey for no-data cells
+          },
+          tooltip:[
+            {field:"Region",   type:"nominal",      title:"Region"},
+            {field:"Item",     type:"nominal",       title:"Product"},
+            {field:"AvgTotal", type:"quantitative",  title:"Avg Revenue ($)", format:",.2f"},
+            {field:"Orders",   type:"quantitative",  title:"# Orders"}
+          ]
+        }
+      },
+      // "No data" label on empty cells
+      {
+        transform:[{filter:"datum.HasData === false"}],
+        mark:{type:"text", text:"No data", fontSize:10, color:"#9a9088", fontStyle:"italic", font:"DM Sans"},
+        encoding:{
+          x:{field:"Item",   type:"nominal"},
+          y:{field:"Region", type:"nominal"}
+        }
+      }
+    ],
+    config:{view:{stroke:null}}
+  };
+  vegaEmbed("#heatmap", heatmapSpec, embedOpts);
+
+  // ── Chart 6: Multiview ──────────────────────────────────────────────────
+  const multiSpec = {
+    $schema:"https://vega.github.io/schema/vega-lite/v5.json",
+    title:{text:"Office Supply Sales — All Visualizations", font:"DM Serif Display", fontSize:16, fontStyle:"italic", anchor:"start", color:"#faf8f4"},
+    vconcat:[
+      {hconcat:[
+        {...donutSpec,  data:{values:RAW},     width:300, height:220},
+        {...streamSpec, data:{values:MONTHLY}, width:580, height:220}
+      ], spacing:20},
+      {...trellisSpec, data:{values:RAW}, spec:{...trellisSpec.spec, width:130, height:160}},
+      {hconcat:[
+        {...scatterSpec,  data:{values:RAW},      width:430, height:220},
+        {...heatmapSpec,  data:{values:HEATDATA}, width:430, height:220}
+      ], spacing:20}
+    ],
+    spacing:24,
+    config:{
+      background:"#1c1a18",
+      axis:{labelColor:"#c0b8a8", titleColor:"#c0b8a8", gridColor:"#2c2a28", domainColor:"#3c3a38"},
+      legend:{labelColor:"#c0b8a8", titleColor:"#c0b8a8"},
+      title:{color:"#faf8f4"},
+      view:{stroke:"#2c2a28"},
+      header:{labelColor:"#c0b8a8", titleColor:"#c0b8a8"}
+    }
+  };
+  vegaEmbed("#multiview", multiSpec, {...embedOpts, theme:null});
+}
+
+// ── Load HW_III.xlsx from same folder ──────────────────────────────────────
+fetch("HW_III.xlsx")
+  .then(res => {
+    if (!res.ok) throw new Error("Could not load HW_III.xlsx — make sure it is in the same folder as this HTML file.");
+    return res.arrayBuffer();
+  })
+  .then(buffer => {
+    // Use raw:true so numbers stay as numbers, not strings
+    const wb   = XLSX.read(new Uint8Array(buffer), { type:"array", cellDates:true });
+    const name = wb.SheetNames.find(n => /sales/i.test(n)) || wb.SheetNames[0];
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { raw:true });
+
+    const RAW = rows.map(r => {
+      const keys = Object.keys(r);
+      const get  = (...names) => {
+        const k = keys.find(k => names.some(n => k.trim().toLowerCase() === n.toLowerCase()));
+        return k !== undefined ? r[k] : undefined;
+      };
+
+      // Date — XLSX.js returns a JS Date object when cellDates:true
+      const dateVal = get("orderdate","order date","date");
+      let dateStr;
+      if (dateVal instanceof Date) {
+        // Use UTC to avoid timezone-shift issues
+        const y = dateVal.getUTCFullYear();
+        const m = String(dateVal.getUTCMonth()+1).padStart(2,"0");
+        const d = String(dateVal.getUTCDate()).padStart(2,"0");
+        dateStr = `${y}-${m}-${d}`;
+      } else if (typeof dateVal === "number") {
+        const d = new Date(Math.round((dateVal - 25569) * 86400 * 1000));
+        dateStr = d.toISOString().split("T")[0];
+      } else {
+        dateStr = String(dateVal).slice(0,10);
+      }
+
+      return {
+        OrderDate:   dateStr,
+        Region:      String(get("region")    || ""),
+        Rep:         String(get("rep","sales rep","salesperson") || ""),
+        Item:        String(get("item","product") || ""),
+        Units:       Number(get("units","qty","quantity") || 0),
+        "Unit Cost": Number(get("unit cost","unitcost","price","unit price") || 0),
+        // Force numeric — handles both number and string values
+        Total:       parseFloat(String(get("total","revenue","amount") || "0").replace(/[^0-9.\-]/g,"")) || 0
+      };
+    }).filter(r => r.Rep && r.Item && r.OrderDate);
+
+    if (RAW.length === 0) throw new Error("No valid rows found in HW_III.xlsx — check column headers.");
+    renderAll(RAW);
+  })
+  .catch(err => {
+    const banner = document.getElementById("error-banner");
+    banner.style.display = "block";
+    banner.textContent = "⚠ " + err.message + " (Tip: serve via a local web server, not file://)";
+    console.error(err);
+  });
+</script>
+</body>
+</html>
